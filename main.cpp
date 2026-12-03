@@ -154,8 +154,6 @@ int main(int argc, char **argv) {
                 uint8_t *nodataPtr = nullptr;
                 if (hasNoData) {
                     nodataPtr = nodataBuffers[t];
-                    memset(nodataPtr, 0, sizeof(uint8_t) * pxCount);
-                    memset(rasterPtr, nodata, sizeof(float) * pxCount);
                 }
 
                 omp_set_lock(&readLock);
@@ -166,12 +164,13 @@ int main(int argc, char **argv) {
                 }
                 omp_unset_lock(&readLock);
 
+                const size_t pixelCount = static_cast<size_t>(sizeX) * sizeY;
                 bool empty = true;
                 if (hasNoData){
-                    for (size_t i = 0; i < pxCount; i++){
-                        if (rasterPtr[i] == nodata){
+                    for (size_t i = 0; i < pixelCount; i++){
+                        nodataPtr[i] = rasterPtr[i] == nodata || (std::isnan(nodata) && std::isnan(rasterPtr[i]));
+                        if (nodataPtr[i]){
                             rasterPtr[i] = nanValue;
-                            nodataPtr[i] = 1;
                         }else empty = false;
                     }
                 }else empty = false;
@@ -181,7 +180,7 @@ int main(int argc, char **argv) {
                 }
 
                 if (hasNoData){
-                    for (size_t i = 0; i < pxCount; i++){
+                    for (size_t i = 0; i < pixelCount; i++){
                         if (nodataPtr[i] || std::isnan(rasterPtr[i])){
                             rasterPtr[i] = nodata;
                         }
