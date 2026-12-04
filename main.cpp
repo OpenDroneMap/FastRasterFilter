@@ -83,8 +83,14 @@ int main(int argc, char **argv) {
         }
 
         double geotransform[6];
-        dataset->GetGeoTransform(geotransform);
-        dst->SetGeoTransform(geotransform);
+        if (dataset->GetGeoTransform(geotransform) == CE_None){
+            dst->SetGeoTransform(geotransform);
+        }else if (dataset->GetGCPCount() > 0){
+            if (dst->SetGCPs(dataset->GetGCPCount(), dataset->GetGCPs(),
+                             dataset->GetGCPSpatialRef()) != CE_None){
+                throw std::runtime_error("Cannot write ground control points to " + outputFilename);
+            }
+        }
 
         GDALRasterBand *writeBand = dst->GetRasterBand(1);
         if (hasNoData){
