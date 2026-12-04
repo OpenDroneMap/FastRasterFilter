@@ -177,7 +177,10 @@ int main(int argc, char **argv) {
                 }else empty = false;
 
                 if (!empty){
-                    median_filter_2d<float>(sizeX, sizeY, radius, radius, 0, rasterPtr, rasterPtr);
+                    // Adjacent median filter blocks read overlapping input pixels.
+                    const size_t pixelCount = static_cast<size_t>(sizeX) * sizeY;
+                    const std::vector<float> input(rasterPtr, rasterPtr + pixelCount);
+                    median_filter_2d<float>(sizeX, sizeY, radius, radius, 0, input.data(), rasterPtr);
                 }
 
                 if (hasNoData){
