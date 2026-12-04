@@ -134,21 +134,20 @@ int main(int argc, char **argv) {
         #pragma omp parallel for collapse(2)
         for (int blockX = 0; blockX < subX; blockX++){
             for (int blockY = 0; blockY < subY; blockY++){
-                bool startX = blockX == 0;
-                bool startY = blockY == 0;
-                bool endX = blockX == subX - 1;
-                bool endY = blockY == subY - 1;
-                int padLeft = startX ? 0 : pad;
-                int padRight = endX ? 0 : pad;
-                int padTop = startY ? 0 : pad;
-                int padBottom = endY ? 0 : pad;
-
-                int sizeX = (endX ? width - (blockSizeX * blockX) : blockSizeX) + padLeft + padRight;
-                int sizeY = (endY ? height - (blockSizeY * blockY) : blockSizeY) + padTop + padBottom;
+                int tileX = blockX * blockSizeX;
+                int tileY = blockY * blockSizeY;
+                int sizeXNoPad = blockX == subX - 1 ? width - tileX : blockSizeX;
+                int sizeYNoPad = blockY == subY - 1 ? height - tileY : blockSizeY;
+                int padLeft = std::min(pad, tileX);
+                int padTop = std::min(pad, tileY);
+                int padRight = std::min(pad, width - tileX - sizeXNoPad);
+                int padBottom = std::min(pad, height - tileY - sizeYNoPad);
+                int sizeX = sizeXNoPad + padLeft + padRight;
+                int sizeY = sizeYNoPad + padTop + padBottom;
 
                 int t = omp_get_thread_num();
-                int xOffset = blockX * blockSizeX - padLeft;
-                int yOffset = blockY * blockSizeY - padTop;
+                int xOffset = tileX - padLeft;
+                int yOffset = tileY - padTop;
 
                 float *rasterPtr = rasterBuffers[t];
                 uint8_t *nodataPtr = nullptr;
@@ -188,11 +187,8 @@ int main(int argc, char **argv) {
                     }
                 }
 
-                int sizeXNoPad = sizeX - padLeft - padRight;
-                int sizeYNoPad = sizeY - padTop - padBottom;
-
                 omp_set_lock(&writeLock);
-                if (writeBand->RasterIO( GF_Write, xOffset + padLeft, yOffset + padTop, sizeXNoPad, sizeYNoPad,
+                if (writeBand->RasterIO( GF_Write, tileX, tileY, sizeXNoPad, sizeYNoPad,
                                         rasterPtr + (sizeX * padTop) + padLeft, sizeXNoPad, sizeYNoPad, GDT_Float32, 0, sizeof(float) * sizeX) == CE_Failure){
                     std::cerr << "Cannot write raster data" << std::endl;
                     exit(EXIT_FAILURE);
